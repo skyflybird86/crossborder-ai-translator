@@ -4,6 +4,17 @@
 
 首发适配 **妙手 ERP 产品编辑页**（`erp.91miaoshou.com`），采用 Site Adapter 模式，后续可扩展至 1688 / 亚马逊 / Shopee 等后台。
 
+> **在线安装**：<https://chromewebstore.google.com/> （上架中）
+> **隐私政策**：<https://skyflybird86.github.io/crossborder-ai-translator/privacy.html>
+
+---
+
+## 为什么做这个
+
+做 TikTok 东南亚站点时，货源商品信息 95% 是中文，而马来语、泰语、越南语、印尼语站点需要当地语言上架——商品标题、SKU、描述要翻，**商品图上的中文文案也要翻**。
+
+第三方工具的图片翻译按次收费约 ¥0.05/张，一个商品 6~20 张图、多个站点，成本压不下来。直连千问图片翻译模型只要 ¥0.004/张，差价约 10 倍。
+
 ---
 
 ## 功能特性
@@ -48,29 +59,35 @@
   - 对比单价（传统按次付费）：默认 `¥0.05/张`
 - 统计持久化在 `chrome.storage.local`，可一键重置
 
+### 7. 快捷粘贴模式
+- 无需登录任何 ERP，粘贴文本或 Ctrl+V 粘贴图片即可翻译
+
+### 8. 演示模式
+- 无需 API Key，由本地生成样例译文与译图，可完整体验全流程
+- 不发起任何网络请求，不产生费用
+
 ---
+
+## 隐私
+
+- **没有自有后端服务器**，开发者不接收、不存储、不出售任何用户数据
+- API Key 仅保存在本机 `chrome.storage.local`，不上传任何服务器
+- 页面内容仅在你主动点击时读取，并直接发送给你自己配置的翻译服务（DeepSeek / 阿里云千问）
+- 首次使用会在扩展内展示《数据处理说明》并征得同意，可在「设置 → 隐私与授权」中随时撤回
+
+完整说明见 [隐私政策](https://skyflybird86.github.io/crossborder-ai-translator/privacy.html)。
 
 ## 界面截图
 
-![一键采集商品图片](store-assets/screenshots/01-collect-images.png)
+> 以下为 Chrome Web Store 上架用的 1280×800 成品图，位于 `store-assets/store-screenshots/`
 
-*一键采集妙手商品图片与商品信息，侧边栏展示全部待翻译图片*
+| 采集商品信息与图片 | 文本翻译与省钱看板 | 批量图片翻译 |
+|---|---|---|
+| ![采集](store-assets/store-screenshots/01-collect.png) | ![翻译](store-assets/store-screenshots/02-text-translate.png) | ![批量](store-assets/store-screenshots/03-batch-image.png) |
 
-![文本翻译与省钱看板](store-assets/screenshots/02-text-translate-and-savings.png)
-
-*标题 / SKU / 描述本地化翻译，顶部实时显示累计节省与成本*
-
-![批量图片翻译](store-assets/screenshots/03-batch-image-translate.png)
-
-*勾选图片批量翻译，原图与译后成图并排对比*
-
-![图片翻译结果预览](store-assets/screenshots/04-image-translate-result.png)
-
-*译后成图点击放大预览，保留原排版并替换为目标语种*
-
-![一键上传到产品图片](store-assets/screenshots/05-upload-to-product-images.png)
-
-*译后成图直接上传到「产品图片」区，无需保存本地，可在产品描述中引用*
+| 译后成图预览 | 一键上传到产品图片 |
+|---|---|
+| ![预览](store-assets/store-screenshots/04-image-result.png) | ![上传](store-assets/store-screenshots/05-upload.png) |
 
 ---
 
@@ -79,14 +96,21 @@
 ```text
 .
 ├── README.md
-├── PRIVACY.md              # 隐私政策（上架需提供公网 URL）
+├── PRIVACY.md              # 隐私政策源文件
 ├── STORE_LISTING.md        # Chrome Web Store 上架文案与权限说明
+├── docs/privacy.html       # 隐私政策网页版（GitHub Pages 发布）
+├── dist/                   # 打包好的扩展 zip
 ├── store-assets/
-│   └── screenshots/        # 产品介绍配图（5 张）
+│   ├── build_store_assets.py   # 商店素材生成脚本
+│   ├── screenshots/            # 原始宽屏截图
+│   ├── store-screenshots/      # 上架用 1280×800 截图 ×5
+│   └── promo/                  # 宣传图 440×280 / 1400×560
+├── tools/
+│   └── build_privacy_page.py   # PRIVACY.md → privacy.html
 └── extension/
     ├── manifest.json       # MV3 配置
     ├── background.js       # 点击图标打开侧边栏
-    ├── api.js              # DeepSeek / 千问 Qwen-MT-Image 直连封装
+    ├── api.js              # DeepSeek / 千问 Qwen-MT-Image 直连封装 + 演示模式
     ├── content.js          # 消息路由、图片预检
     ├── adapters/
     │   ├── base_adapter.js     # 统一 extract()/fill()/setNativeValue 规范
@@ -103,11 +127,12 @@
 1. 打开 `chrome://extensions`，开启「开发者模式」
 2. 点击「加载已解压的扩展程序」，选择 `extension/` 目录
 3. 打开妙手 ERP 产品编辑页，点击扩展图标打开侧边栏
-4. 切到「设置」Tab，填入：
-   - DeepSeek API Key（文本翻译）
-   - DashScope API Key（千问图片翻译）
+4. 首次使用会弹出《数据处理说明》，阅读后点击「我已阅读并同意」
+5. 切到「设置」Tab：
+   - **想先看效果** → 开启「演示模式」，保存即可，无需任何 Key
+   - **要真实翻译** → 填入 DeepSeek API Key 与 DashScope API Key
    - 可选：自定义 Endpoint / 模型、商品主体保护、费用单价
-5. 保存后回到「页面采集模式」：
+6. 保存后回到「页面采集模式」：
    - 一键采集当前页面
    - 翻译文本 → 一键回填页面
    - 勾选图片 → 批量翻译选中图片 → 一键上传成图到产品图片
@@ -121,14 +146,19 @@
 - 所有 Key 仅保存在本机 `chrome.storage.local`，扩展不包含任何服务端，不上传 Key
 - 阿里云/千问侧建议使用最小权限的 API Key；DeepSeek Key 请设置额度上限
 - 扩展仅在用户点击操作时读取当前页面数据，并直接请求 DeepSeek / 千问官方接口
+- 扩展不加载任何远程代码，全部逻辑打包在扩展内
 
 ---
 
-## 上架前检查清单
+## Chrome Web Store 上架
 
-- [x] 扩展图标：`extension/icons/icon16.png`、`icon32.png`、`icon48.png`、`icon128.png`，已在 `manifest.json` 声明 `icons` 与 `action.default_icon`
-- [ ] 将 `PRIVACY.md` 内容发布为公网可访问 URL（如 GitHub Pages），填入 Chrome Web Store 隐私政策链接
-- [ ] 准备 1~5 张商店截图（1280×800 或 640×400）与 440×280 宣传图
-- [ ] 按 `STORE_LISTING.md` 填写商店名称、简介、详细描述、权限用途说明
-- [ ] 打包 `extension/` 目录为 zip 上传
-- [ ] 首次上架需支付 Chrome Web Store 开发者注册费（一次性 $5）
+上架文案、权限理由、数据披露勾选与审核说明见 [STORE_LISTING.md](STORE_LISTING.md)。
+
+上架前检查：
+
+- [x] MV3，`manifest.json` 位于 zip 根目录
+- [x] 权限最小化（已移除冗余 `activeTab`）
+- [x] 商店图标 128×128、截图 5 张 1280×800、小宣传图 440×280
+- [x] 隐私政策已发布到公网 HTTPS URL
+- [x] 演示模式：审核员无需 Key 即可验证全流程
+- [ ] 注册 Chrome Web Store 开发者账号（一次性 $5，开启两步验证）
