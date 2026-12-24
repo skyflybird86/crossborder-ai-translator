@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
   "name": "跨境多语种 AI 翻译助手",
-  "version": "3.3.0",
-  "description": "通用跨境电商多语种 AI 文本+图片翻译插件，首发适配妙手 ERP 产品编辑页。",
-  "permissions": ["activeTab", "scripting", "sidePanel", "storage", "clipboardWrite"],
+  "version": "3.4.0",
+  "description": "跨境电商商品本地化助手：一键翻译商品标题、规格、描述与商品图片，支持马来语、泰语、越南语、印尼语等 13 种语言。",
+  "permissions": ["scripting", "sidePanel", "storage", "clipboardWrite"],
   "host_permissions": [
     "https://api.deepseek.com/*",
     "https://cn-beijing.maas.qianwenaiapi.com/*",

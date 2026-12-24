@@ -30,6 +30,25 @@
     </div>
   </header>
 
+  <!-- 数据处理披露与同意（Chrome Web Store 醒目披露要求：必须发生在扩展 UI 内） -->
+  <div id="consentGate" class="consent-gate hidden">
+    <div class="consent-card">
+      <h3>数据处理说明</h3>
+      <p class="consent-lead">本扩展会读取并处理以下数据，请确认后再继续使用。</p>
+      <ul class="consent-list">
+        <li><b>网站内容</b>：当你点击「一键采集」时，从当前妙手 ERP 商品编辑页读取商品标题、SKU 规格、描述文本与商品图片。</li>
+        <li><b>发送对象</b>：上述文本与图片会直接发送到你自行配置的翻译服务（DeepSeek 文本翻译 / 阿里云千问图片翻译），<b>不经过开发者服务器</b>。</li>
+        <li><b>本地存储</b>：API Key、语言偏好与费用统计仅保存在本机 <code>chrome.storage.local</code>，卸载扩展即清除。</li>
+        <li><b>不收集</b>：不收集浏览历史、地理位置、通讯内容或个人身份信息。</li>
+      </ul>
+      <p class="consent-link">完整说明见 <a id="consentPrivacyLink" href="#" target="_blank" rel="noreferrer">隐私政策</a>。</p>
+      <div class="consent-actions">
+        <button id="btnConsentAgree" class="primary">我已阅读并同意</button>
+        <button id="btnConsentDecline">不同意</button>
+      </div>
+    </div>
+  </div>
+
   <!-- 模式 Tab -->
   <nav class="tabs">
     <button class="tab active" data-mode="collect">页面采集模式</button>
@@ -82,6 +101,7 @@
 
   <!-- 快捷粘贴模式 -->
   <section id="mode-paste" class="pane hidden">
+    <p class="hint paste-hint">无需登录任何 ERP：在任意网页（或本扩展的任意页面）粘贴文本或 Ctrl+V 粘贴图片，即可完成翻译。此模式不读取网页内容，适合快速验证功能。</p>
     <div class="block">
       <h4>文本粘贴区</h4>
       <textarea id="pasteText" rows="4" placeholder="粘贴标题/描述/SKU…"></textarea>
@@ -119,6 +139,19 @@
       <input id="cfgImgUnitCost" type="number" step="0.001" min="0" placeholder="千问图片单价（元/张，默认 0.004）" />
       <input id="cfgImgRefPrice" type="number" step="0.001" min="0" placeholder="对比单价（元/张，默认 0.05）" />
       <button id="btnResetStats">重置累计统计</button>
+    </div>
+    <div class="block">
+      <h4>隐私与授权</h4>
+      <button id="btnPrivacyInfo">查看数据处理说明</button>
+      <button id="btnConsentRevoke">撤回授权</button>
+      <p class="hint">本扩展不收集浏览历史、地理位置或通讯内容。API Key 与统计仅存本机，页面内容仅在你主动点击时发送给你配置的翻译服务。</p>
+    </div>
+    <div class="block">
+      <h4>演示模式（无需 API Key）</h4>
+      <label class="switch">
+        <input type="checkbox" id="cfgDemoMode" /> 启用演示模式
+      </label>
+      <p class="hint">开启后不调用任何翻译 API，由本地生成样例译文与译图，用于体验全流程或商店审核验证。不产生任何费用，关闭后恢复正常翻译。</p>
     </div>
     <button id="btnSaveConfig" class="primary">保存配置</button>
     <p class="hint">Key 仅保存在本机 chrome.storage.local，不会上传任何服务器。千问图片翻译支持 55 种语言（含马来语 ms、泰语 th、越南语 vi、印尼语 id 等），菲律宾语 tl 回退英文 en。</p>

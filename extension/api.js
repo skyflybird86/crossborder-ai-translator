@@ -17,6 +17,8 @@ const DEFAULT_CONFIG = {
   // 费用估算：千问图片翻译单价（元/张）与对比的传统按次付费单价（元/张）
   imgUnitCost: 0.004,
   imgRefPrice: 0.05,
+  // 演示模式：不调用任何第三方 API，用本地生成的样例结果跑通采集→翻译→回填→上传全链路
+  demoMode: false,
   cfgVersion: 2,
 };
 
@@ -85,6 +87,9 @@ SKU: ${JSON.stringify(skus || [])}
 
 async function translateTextDirect({ title = "", skus = [], desc_text = "", source_lang = "zh", target_lang = "ms", bilingual_title = false }) {
   const cfg = await loadConfig();
+  if (cfg.demoMode) {
+    return demoTranslateText({ title, skus, desc_text, target_lang });
+  }
   if (!cfg.deepseekKey) throw new Error("请先在「设置」中配置 DeepSeek API Key");
 
   const base = (cfg.deepseekBase || DEFAULT_CONFIG.deepseekBase).replace(/\/+$/, "");
@@ -168,6 +173,9 @@ async function fetchWithTimeout(url, options, timeoutMs = 120000) {
 
 async function translateImageDirect({ image_url, image_base64, source_lang = "zh", target_lang = "ms" }) {
   const cfg = await loadConfig();
+  if (cfg.demoMode) {
+    return demoTranslateImage({ image_url, image_base64, target_lang });
+  }
   if (!cfg.dashscopeKey) throw new Error("请先在「设置」中配置 DashScope API Key（千问图片翻译）");
   if (!image_url && !image_base64) throw new Error("image_url 与 image_base64 不能同时为空");
 
@@ -237,4 +245,126 @@ async function translateImageDirect({ image_url, image_base64, source_lang = "zh
     target_lang_used: targetLang,
     fallback_from_tl: target_lang === "tl",
   };
+}
+
+/* ==================== 演示模式（本地生成样例结果，不调用任何外部 API） ==================== */
+/**
+ * 用途：让首次安装者与商店审核员在未配置 API Key、未登录妙手 ERP 的情况下，
+ * 完整体验「采集 → 翻译 → 回填 → 图片翻译 → 一键上传」全链路。
+ * 演示结果全部在本地生成，不发起任何网络请求，不产生任何费用。
+ */
+
+// 各目标语言的样例文案词根，用于让演示结果看起来像真实的本地化输出
+const DEMO_WORDS = {
+  ms: { word: "Magnet", note: "Produk magnet还说原文原样返回，仅作演示" },
+  th: { word: "แม่เหล็ก", note: "สินค้าแม่เหล็ก ผลิตภัณฑ์คุณภาพ ราคาถูก" },
+  vi: { word: "Nam châm", note: "Sản phẩm nam châm chất lượng cao giá tốt" },
+  id: { word: "Magnet", note: "Produk magnet berkualitas tinggi harga murah" },
+  tl: { word: "Magnet", note: "Magnet na produk na mataas ang kalidad at makatipid" },
+  en: { word: "Magnet", note: "High quality magnet product at an affordable price" },
+  es: { word: "Imán", note: "Producto de imán de alta calidad a precio económico" },
+  fr: { word: "Aimant", note: "Produit aimant de haute qualité à prix avantageux" },
+  de: { word: "Magnet", note: "Hochwertiges Magnetprodukt zum günstigen Preis" },
+  pt: { word: "Ímã", note: "Produto de ímã de alta qualidade com preço acessível" },
+  ja: { word: "マグネット", note: "高品質なマグネット製品、お得な価格" },
+  ko: { word: "마그네트", note: "고품질 자석 제품, 합리적인 가격" },
+  ar: { word: "مغناطيس", note: "منتج مغناطيسي عالي الجودة بسعر مناسب" },
+};
+
+/**
+ * 本地生成一段「像样」的译文文本（演示用，不调用模型）。
+ */
+function demoTranslateText({ title = "", skus = [], desc_text = "", target_lang = "ms" }) {
+  const w = DEMO_WORDS[target_lang] || DEMO_WORDS.en;
+  const srcTitle = (title || "示例商品标题").trim();
+  const demoTitle = `${w.word} ${srcTitle.replace(/[【】\[\]]/g, "").slice(0, 24)} (${w.word})`.trim();
+
+  // SKU 数量严格对齐，且保证唯一（与真实链路的约束一致）
+  const seen = {};
+  const demoSkus = (skus.length ? skus : ["规格A", "规格B"]).map((s) => {
+    const base = `${s} ${w.word}`;
+    if (seen[base]) {
+      seen[base] += 1;
+      return `${base}${seen[base]}`;
+    }
+    seen[base] = 1;
+    return base;
+  });
+
+  const desc = `<p>${w.note}</p><ul><li>${w.word} · ${demoSkus.join(" / ")}</li><li>${w.word} · ${
+    desc_text ? desc_text.replace(/<[^>]+>/g, " ").trim().slice(0, 40) : "多规格可选"
+  }</li></ul>`;
+
+  return { title: demoTitle, skus: demoSkus, desc };
+}
+
+/**
+ * 本地生成一张「演示译图」：把原图画进 canvas，在底部叠加目标语言标签条。
+ * 不发任何网络请求。
+ */
+async function demoTranslateImage({ image_url, image_base64, target_lang = "ms" }) {
+  const w = DEMO_WORDS[target_lang] || DEMO_WORDS.en;
+
+  // 取原图（优先用 base64，其次用 url；url 走 img 加载，失败则用占位图）
+  let srcImg = null;
+  try {
+    if (image_base64) {
+      const b64 = image_base64.startsWith("data:") ? image_base64.split(",", 1)[1] : image_base64;
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      srcImg = await createImageBitmap(new Blob([bytes], { type: "image/jpeg" }));
+    } else if (image_url) {
+      srcImg = await loadImageForCanvas(image_url);
+    }
+  } catch (_) { /* 保持 null，走占位图分支 */ }
+
+  const W = 800;
+  const H = srcImg ? Math.round((srcImg.height / srcImg.width) * 800) : 800;
+  const canvas = document.createElement("canvas");
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext("2d");
+
+  if (srcImg) {
+    ctx.drawImage(srcImg, 0, 0, W, H);
+  } else {
+    ctx.fillStyle = "#e2e8f0";
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = "#94a3b8";
+    ctx.font = "28px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("Demo Image", W / 2, H / 2);
+  }
+
+  // 底部叠加目标语言标签条，模拟「文字已被替换为目标语种」
+  const barH = 56;
+  const grad = ctx.createLinearGradient(0, H - barH, 0, H);
+  grad.addColorStop(0, "rgba(37,99,235,0)");
+  grad.addColorStop(1, "rgba(37,99,235,0.92)");
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, H - barH, W, barH);
+  ctx.fillStyle = "#fff";
+  ctx.font = "bold 26px sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText(`${w.word} · ${target_lang}`, W / 2, H - 18);
+
+  return {
+    original_url: image_url || "(base64)",
+    translated_url: canvas.toDataURL("image/jpeg", 0.85),
+    target_lang_used: target_lang,
+    fallback_from_tl: false,
+    demo: true,
+  };
+}
+
+/** 跨域加载图片为可绘制对象（不污染 canvas，失败抛错） */
+function loadImageForCanvas(url) {
+  return new Promise((resolve, reject) => {
+    const im = new Image();
+    im.crossOrigin = "anonymous";
+    im.onload = () => resolve(im);
+    im.onerror = () => reject(new Error("演示模式加载原图失败"));
+    im.src = url;
+  });
 }

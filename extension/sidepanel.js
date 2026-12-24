@@ -121,8 +121,14 @@ function renderStats() {
 /* ==================== 配置（BYOK） ==================== */
 function updateConfigBadge(cfg) {
   const badge = $("configStatus");
+  const demo = cfg.demoMode === true;
   const all = !!(cfg.deepseekKey && cfg.dashscopeKey);
   const partial = !!(cfg.deepseekKey || cfg.dashscopeKey);
+  if (demo) {
+    badge.textContent = "演示模式";
+    badge.className = "badge ok";
+    return;
+  }
   badge.textContent = all ? "Key 已配置" : (partial ? "Key 未配全" : "未配置 Key");
   badge.className = "badge " + (all ? "ok" : (partial ? "" : "err"));
 }
@@ -138,6 +144,7 @@ async function loadConfigUI() {
   $("cfgImageSegment").checked = cfg.imageSegment === true;
   $("cfgImgUnitCost").value = cfg.imgUnitCost ?? DEFAULT_CONFIG.imgUnitCost;
   $("cfgImgRefPrice").value = cfg.imgRefPrice ?? DEFAULT_CONFIG.imgRefPrice;
+  $("cfgDemoMode").checked = cfg.demoMode === true;
   currentConfig = cfg;
   updateConfigBadge(cfg);
   renderStats();
@@ -166,6 +173,7 @@ $("btnSaveConfig").addEventListener("click", async () => {
       imageSegment: $("cfgImageSegment").checked,
       imgUnitCost: Number($("cfgImgUnitCost").value) >= 0 ? Number($("cfgImgUnitCost").value) : DEFAULT_CONFIG.imgUnitCost,
       imgRefPrice: Number($("cfgImgRefPrice").value) >= 0 ? Number($("cfgImgRefPrice").value) : DEFAULT_CONFIG.imgRefPrice,
+      demoMode: $("cfgDemoMode").checked,
     };
     // 自定义 DeepSeek Base URL（非 deepseek.com）时申请对应域名权限
     try {
@@ -197,6 +205,42 @@ $("btnResetStats").addEventListener("click", async () => {
   await chrome.storage.local.set({ [STATS_KEY]: stats });
   renderStats();
 });
+
+/* ==================== 数据处理披露与用户同意（Chrome Web Store 醒目披露要求） ==================== */
+const CONSENT_KEY = "crossborder_translator_consent";
+const PRIVACY_URL = "https://skyflybird86.github.io/crossborder-ai-translator/privacy.html";
+
+async function loadConsent() {
+  const obj = await chrome.storage.local.get(CONSENT_KEY);
+  return !!obj[CONSENT_KEY];
+}
+
+async function saveConsent(accepted) {
+  await chrome.storage.local.set({ [CONSENT_KEY]: accepted });
+  $("consentGate").classList.toggle("hidden", accepted);
+}
+
+async function initConsentGate() {
+  $("consentPrivacyLink").href = PRIVACY_URL;
+  $("btnConsentAgree").addEventListener("click", async () => {
+    await saveConsent(true);
+  });
+  $("btnConsentDecline").addEventListener("click", async () => {
+    await saveConsent(false);
+    $("consentGate").classList.remove("hidden");
+    alert("未同意数据处理说明，翻译相关功能已停用。你可随时在「设置」中重新查看。");
+  });
+  const agreed = await loadConsent();
+  $("consentGate").classList.toggle("hidden", agreed);
+}
+
+/** 翻译类操作前的同意校验：未同意则拦截并弹出披露 */
+async function requireConsent() {
+  if (await loadConsent()) return true;
+  $("consentGate").classList.remove("hidden");
+  alert("请先阅读并同意数据处理说明后再使用翻译功能。");
+  return false;
+}
 
 /* ==================== Tab 切换 ==================== */
 document.querySelectorAll(".tab").forEach(tab => {
@@ -306,6 +350,7 @@ function getSkuResult() {
 
 /* ==================== 文本翻译（直连 DeepSeek） ==================== */
 $("btnTranslateText").addEventListener("click", async () => {
+  if (!(await requireConsent())) return;
   const btn = $("btnTranslateText");
   const oldText = btn.textContent;
   btn.disabled = true;
@@ -402,6 +447,7 @@ $("btnUnselectAllImg").addEventListener("click", () => setAllImgChecked(false));
 
 /* ==================== 批量图片翻译（并发2，直连千问） ==================== */
 $("btnTranslateImg").addEventListener("click", async () => {
+  if (!(await requireConsent())) return;
   const checked = Array.from(document.querySelectorAll(".chk:checked:not(:disabled)"))
     .map(cb => imageStore[+cb.dataset.i]);
   if (!checked.length) { alert("请先勾选图片"); return; }
@@ -564,6 +610,7 @@ $("btnDownloadAllImg").addEventListener("click", async () => {
 
 /* ==================== 快捷粘贴模式 ==================== */
 $("btnPasteTranslate").addEventListener("click", async () => {
+  if (!(await requireConsent())) return;
   try {
     const j = await translateTextDirect({
       title: $("pasteText").value, skus: [], desc_text: "",
@@ -600,6 +647,7 @@ document.addEventListener("paste", (e) => {
 });
 
 $("btnPasteImgTranslate").addEventListener("click", async () => {
+  if (!(await requireConsent())) return;
   if (!pasteImgBase64) { alert("请先 Ctrl+V 粘贴图片"); return; }
   try {
     const j = await translateImageDirect({
@@ -636,3 +684,4 @@ function escapeHtml(s) {
 loadPrefs();
 loadConfigUI();
 loadStats();
+initConsentGate();
