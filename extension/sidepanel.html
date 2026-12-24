@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <link rel="stylesheet" href="sidepanel.css" />
+</head>
+<body>
+  <!-- 顶部全局配置栏 -->
+  <header class="config-bar">
+    <div class="row">
+      <label>源语言
+        <select id="sourceLang">
+          <option value="zh">中文</option>
+          <option value="en">英语</option>
+        </select>
+      </label>
+      <label>文本目标
+        <select id="textTargetLang"></select>
+      </label>
+      <label>图片目标
+        <select id="imgTargetLang"></select>
+      </label>
+    </div>
+    <div class="row">
+      <label class="switch">
+        <input type="checkbox" id="bilingualTitle" /> 双语标题
+      </label>
+      <span id="configStatus" class="badge">未配置 Key</span>
+      <span id="versionBadge" class="badge">v3.3</span>
+    </div>
+  </header>
+
+  <!-- 模式 Tab -->
+  <nav class="tabs">
+    <button class="tab active" data-mode="collect">页面采集模式</button>
+    <button class="tab" data-mode="paste">快捷粘贴模式</button>
+    <button class="tab" data-mode="settings">设置</button>
+  </nav>
+
+  <!-- 页面采集模式 -->
+  <section id="mode-collect" class="pane">
+    <div class="saving-card">
+      <div class="saving-title">累计已省 <strong id="statSaved">¥0.00</strong></div>
+      <div class="saving-sub">已翻译图片 <b id="statImgCount">0</b> 张 · 文本 <b id="statTextCount">0</b> 次 · 实际成本 <b id="statCost">¥0.00</b></div>
+      <div class="saving-sub" id="statCompare">按千问 ¥0.004/张，对比传统按次付费</div>
+    </div>
+    <button id="btnCollect" class="primary">一键采集当前页面</button>
+
+    <div class="block">
+      <h4>标题（对比编辑）</h4>
+      <input id="origTitle" placeholder="原文标题" />
+      <textarea id="transTitle" rows="2" placeholder="译文标题"></textarea>
+    </div>
+
+    <div class="block">
+      <h4>SKU 规格</h4>
+      <div id="skuList" class="sku-list"></div>
+    </div>
+
+    <div class="block">
+      <h4>描述</h4>
+      <textarea id="origDesc" rows="3" placeholder="原文描述"></textarea>
+      <textarea id="transDesc" rows="3" placeholder="译文描述(HTML)"></textarea>
+    </div>
+
+    <button id="btnTranslateText" class="primary">翻译文本</button>
+    <button id="btnFillBack">一键回填页面</button>
+
+    <div class="block">
+      <h4>图片（勾选批量翻译，并发2）</h4>
+      <div class="img-toolbar">
+        <button id="btnSelectAllImg">全选</button>
+        <button id="btnUnselectAllImg">取消全选</button>
+      </div>
+      <div id="imgList" class="img-list"></div>
+      <button id="btnTranslateImg">批量翻译选中图片</button>
+      <button id="btnCopyAllImg">复制全部成图</button>
+      <button id="btnDownloadAllImg">批量下载</button>
+      <button id="btnUploadAllImg" class="primary">一键上传成图到产品图片</button>
+    </div>
+  </section>
+
+  <!-- 快捷粘贴模式 -->
+  <section id="mode-paste" class="pane hidden">
+    <div class="block">
+      <h4>文本粘贴区</h4>
+      <textarea id="pasteText" rows="4" placeholder="粘贴标题/描述/SKU…"></textarea>
+      <button id="btnPasteTranslate" class="primary">翻译这段文本</button>
+      <textarea id="pasteResult" rows="4" placeholder="译文结果"></textarea>
+    </div>
+    <div class="block">
+      <h4>图片粘贴区（Ctrl+V）</h4>
+      <div id="pasteImgZone" class="paste-zone">点击后 Ctrl+V 粘贴截图/图片</div>
+      <img id="pasteImgPreview" class="hidden" />
+      <button id="btnPasteImgTranslate" class="primary">翻译粘贴的图片</button>
+      <button id="btnCopyPasteImg">复制成图</button>
+    </div>
+  </section>
+
+  <!-- 设置（BYOK：用户自填平台 Key，仅存本地） -->
+  <section id="mode-settings" class="pane hidden">
+    <div class="block">
+      <h4>DeepSeek（文本翻译）</h4>
+      <input id="cfgDeepseekKey" type="password" placeholder="DeepSeek API Key" />
+      <input id="cfgDeepseekBase" type="text" placeholder="Base URL（默认 https://api.deepseek.com）" />
+      <input id="cfgDeepseekModel" type="text" placeholder="模型（默认 deepseek-chat）" />
+    </div>
+    <div class="block">
+      <h4>千问 Qwen-MT-Image（图片翻译）</h4>
+      <input id="cfgDashscopeKey" type="password" placeholder="DashScope API Key" />
+      <input id="cfgQwenEndpoint" type="text" placeholder="图片翻译 Endpoint（默认北京地域 image-synthesis）" />
+      <input id="cfgQwenModel" type="text" placeholder="模型（默认 qwen-mt-image-2.0）" />
+      <label class="switch">
+        <input type="checkbox" id="cfgImageSegment" /> 商品主体保护（开启后会跳过人物/商品/包装/Logo 上的文字）
+      </label>
+    </div>
+    <div class="block">
+      <h4>费用估算（用于省钱看板）</h4>
+      <input id="cfgImgUnitCost" type="number" step="0.001" min="0" placeholder="千问图片单价（元/张，默认 0.004）" />
+      <input id="cfgImgRefPrice" type="number" step="0.001" min="0" placeholder="对比单价（元/张，默认 0.05）" />
+      <button id="btnResetStats">重置累计统计</button>
+    </div>
+    <button id="btnSaveConfig" class="primary">保存配置</button>
+    <p class="hint">Key 仅保存在本机 chrome.storage.local，不会上传任何服务器。千问图片翻译支持 55 种语言（含马来语 ms、泰语 th、越南语 vi、印尼语 id 等），菲律宾语 tl 回退英文 en。</p>
+  </section>
+
+  <!-- 图片放大预览 -->
+  <div id="lightbox" class="lightbox hidden">
+    <img id="lightboxImg" alt="preview" />
+  </div>
+
+  <script src="api.js"></script>
+  <script src="sidepanel.js"></script>
+</body>
+</html>

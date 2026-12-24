@@ -1,0 +1,6 @@
+.DS_Store
+dist/
+.screenshots/
+.trae-html-share-packages/
+node_modules/
+*.log
